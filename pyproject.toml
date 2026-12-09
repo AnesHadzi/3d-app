@@ -1,0 +1,25 @@
+[project]
+name = "scanapp"
+version = "0.1.0"
+description = "PC processing for the 3D scanner: place the scanner's profiles and fuse them into a mesh"
+requires-python = ">=3.12"
+dependencies = [
+    "numpy>=2.0",
+    "scipy>=1.13",
+    "scikit-image>=0.24",
+    "open3d>=0.19",
+]
+
+[project.scripts]
+scanapp = "scanapp.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13.0,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning:skimage.*"]
