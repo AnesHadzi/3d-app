@@ -3,3 +3,11 @@ __pycache__/
 *.pyc
 .pytest_cache/
 fused/
+
+# Recordings and scan data (stay local, never in git)
+recordings/
+captures/
+scans/
+*.raw
+*.ply
+*.stl
