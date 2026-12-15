@@ -45,3 +45,18 @@ def test_rejects_truncated_ascii_and_garbage(tmp_path):
     (tmp_path / "g.ply").write_bytes(b"hello")
     with pytest.raises(ValueError):
         read_vertices(tmp_path / "g.ply")
+
+
+def test_reads_the_continuous_scan_format_with_colors(tmp_path):
+    header = (b"ply\nformat binary_little_endian 1.0\ncomment source 0=cam0 1=cam1 2=both\nelement vertex 2\n"
+              b"property float x\nproperty float y\nproperty float z\nproperty float weight\nproperty uchar source\n"
+              b"property uint frame\nproperty float u\nproperty float v\n"
+              b"property uchar red\nproperty uchar green\nproperty uchar blue\nend_header\n")
+    body = (struct.pack("<4fBI2f3B", 1, 2, 3, 0.5, 2, 7, 100.5, 20.25, 10, 20, 30)
+            + struct.pack("<4fBI2f3B", -1, 0, 2, 0.25, 2, 8, 1.0, 2.0, 255, 255, 255))
+    assert struct.calcsize("<4fBI2f3B") == 32
+    (tmp_path / "s.ply").write_bytes(header + body)
+    v = read_vertices(tmp_path / "s.ply")
+    assert v["frame"].tolist() == [7, 8]
+    np.testing.assert_allclose(v["u"], [100.5, 1.0])
+    assert v["red"].tolist() == [10, 255] and v["blue"].tolist() == [30, 255]
