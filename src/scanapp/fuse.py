@@ -99,3 +99,30 @@ def fuse_project(project_dir: Path, out_dir: Path, calib: Path, turntable: Path 
     }
     (out / "report.json").write_text(json.dumps(report, indent=1))
     return report
+
+
+def fuse_scan(scan_dir: Path, out_dir: Path, calib: Path, opts: FuseOptions = FuseOptions(),
+              z_min: float | None = None, max_radius: float | None = None) -> dict:
+    """A continuous scan (scan.ply + poses.csv, points already in the turntable frame) -> mesh, as fuse_project does.
+    z_min / max_radius leave out the turntable itself (points lower than z_min, or farther than max_radius from the axis)."""
+    from scanapp.cloud import load_cloud
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    xyz, weight, source, origins = load_cloud(scan_dir, calib)
+    keep = np.ones(len(xyz), bool)
+    if z_min is not None:
+        keep &= xyz[:, 2] >= z_min
+    if max_radius is not None:
+        keep &= np.hypot(xyz[:, 0], xyz[:, 1]) <= max_radius
+    xyz, weight, source, origins = xyz[keep], weight[keep], source[keep], origins[keep]
+    tsdf = SparseTSDF(opts.voxel_mm, opts.trunc_mm)
+    tsdf.integrate(xyz, origins, weight)
+    vox = filter_voxels(tsdf.voxels(), opts.min_hits, opts.max_std_mm)
+    V, F = mesh.extract(vox, opts.voxel_mm)
+    m = mesh.clean(V, F, opts.min_triangles)
+    files = [p.name for p in mesh.save(m, out, list(opts.formats))] if len(m.triangles) else []
+    report = {"options": asdict(opts), "z_min": z_min, "max_radius": max_radius, "points": int(len(xyz)),
+              "voxels": int(len(vox.D)), "mesh": {"vertices": int(len(m.vertices)), "triangles": int(len(m.triangles))},
+              "files": files}
+    (out / "report.json").write_text(json.dumps(report, indent=1))
+    return report
